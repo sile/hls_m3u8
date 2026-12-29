@@ -730,11 +730,7 @@ impl fmt::Display for ExtXDateRange<'_> {
         if let Some(value) = &self.start_date {
             #[cfg(feature = "time")]
             {
-                write!(
-                    f,
-                    ",START-DATE={}",
-                    quote(format_rfc3339_auto(*value))
-                )?;
+                write!(f, ",START-DATE={}", quote(format_rfc3339_auto(*value)))?;
             }
 
             #[cfg(not(feature = "time"))]
@@ -746,11 +742,7 @@ impl fmt::Display for ExtXDateRange<'_> {
         if let Some(value) = &self.end_date {
             #[cfg(feature = "time")]
             {
-                write!(
-                    f,
-                    ",END-DATE={}",
-                    quote(format_rfc3339_auto(*value))
-                )?;
+                write!(f, ",END-DATE={}", quote(format_rfc3339_auto(*value)))?;
             }
 
             #[cfg(not(feature = "time"))]

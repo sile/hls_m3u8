@@ -9,17 +9,15 @@ use time::OffsetDateTime;
 
 /// RFC 3339 with exactly millisecond precision and an explicit `Z` for UTC.
 #[cfg(feature = "time")]
-const RFC3339_MILLIS_Z: &[time::format_description::BorrowedFormatItem<'static>] =
-    time::macros::format_description!(
-        "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3]Z"
-    );
+const RFC3339_MILLIS_Z: &[time::format_description::BorrowedFormatItem<'static>] = time::macros::format_description!(
+    "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3]Z"
+);
 
 /// RFC 3339 with exactly millisecond precision and an explicit UTC offset.
 #[cfg(feature = "time")]
-const RFC3339_MILLIS_OFFSET: &[time::format_description::BorrowedFormatItem<'static>] =
-    time::macros::format_description!(
-        "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3][offset_hour sign:mandatory]:[offset_minute]"
-    );
+const RFC3339_MILLIS_OFFSET: &[time::format_description::BorrowedFormatItem<'static>] = time::macros::format_description!(
+    "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3][offset_hour sign:mandatory]:[offset_minute]"
+);
 
 /// Formats an [`OffsetDateTime`] as RFC 3339 with exactly millisecond
 /// precision, preserving the original UTC offset and using `Z` for UTC.
