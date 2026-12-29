@@ -4,8 +4,48 @@ use std::convert::TryFrom;
 use std::fmt;
 use std::time::Duration;
 
-#[cfg(feature = "chrono")]
-use chrono::{DateTime, FixedOffset, SecondsFormat};
+#[cfg(feature = "time")]
+use time::OffsetDateTime;
+
+/// Formats an [`OffsetDateTime`] as RFC 3339, choosing the subsecond precision
+/// based on the value (none, milliseconds, microseconds or nanoseconds),
+/// keeping the original UTC offset and using `Z` for UTC.
+#[cfg(feature = "time")]
+fn format_rfc3339_auto(date_time: OffsetDateTime) -> String {
+    use time::format_description::well_known::Rfc3339;
+
+    // `time`'s `Rfc3339` formatter already keeps the original offset and uses
+    // `Z` for UTC, but it trims trailing zeros in the subsecond part. The
+    // subsecond part is re-rendered with a fixed 3/6/9 digit group instead,
+    // which is the precision that HLS date ranges are usually written with.
+    if date_time.nanosecond() == 0 {
+        return date_time
+            .format(&Rfc3339)
+            .expect("the format description is valid and can not fail");
+    }
+
+    let nanoseconds = date_time.nanosecond();
+    let digits = if nanoseconds.is_multiple_of(1_000_000) {
+        3
+    } else if nanoseconds.is_multiple_of(1_000) {
+        6
+    } else {
+        9
+    };
+    let mut description = String::from("[year]-[month]-[day]T[hour]:[minute]:[second]");
+    description.push_str(&format!(".[subsecond digits:{digits}]"));
+    if date_time.offset() == time::UtcOffset::UTC {
+        description.push('Z');
+    } else {
+        description.push_str("[offset_hour sign:mandatory]:[offset_minute]");
+    }
+
+    let format = time::format_description::parse_borrowed::<2>(&description)
+        .expect("the format description is valid and can not fail");
+    date_time
+        .format(&format)
+        .expect("the format description is valid and can not fail")
+}
 
 use crate::attribute::AttributePairs;
 use crate::types::{ProtocolVersion, Value};
@@ -18,13 +58,13 @@ use crate::{Error, RequiredVersion};
 pub struct ExtXDateRange<'a> {
     id: Cow<'a, str>,
     class: Option<Cow<'a, str>>,
-    #[cfg(feature = "chrono")]
-    start_date: Option<DateTime<FixedOffset>>,
-    #[cfg(not(feature = "chrono"))]
+    #[cfg(feature = "time")]
+    start_date: Option<OffsetDateTime>,
+    #[cfg(not(feature = "time"))]
     start_date: Option<Cow<'a, str>>,
-    #[cfg(feature = "chrono")]
-    end_date: Option<DateTime<FixedOffset>>,
-    #[cfg(not(feature = "chrono"))]
+    #[cfg(feature = "time")]
+    end_date: Option<OffsetDateTime>,
+    #[cfg(not(feature = "time"))]
     end_date: Option<Cow<'a, str>>,
     /// The duration of the [`ExtXDateRange`]. A single instant in time (e.g.,
     /// crossing a finish line) should be represented with a duration of 0.
@@ -77,13 +117,13 @@ pub struct ExtXDateRange<'a> {
 pub struct ExtXDateRangeBuilder<'a> {
     id: Option<Cow<'a, str>>,
     class: Option<Cow<'a, str>>,
-    #[cfg(feature = "chrono")]
-    start_date: Option<DateTime<FixedOffset>>,
-    #[cfg(not(feature = "chrono"))]
+    #[cfg(feature = "time")]
+    start_date: Option<OffsetDateTime>,
+    #[cfg(not(feature = "time"))]
     start_date: Option<Cow<'a, str>>,
-    #[cfg(feature = "chrono")]
-    end_date: Option<DateTime<FixedOffset>>,
-    #[cfg(not(feature = "chrono"))]
+    #[cfg(feature = "time")]
+    end_date: Option<OffsetDateTime>,
+    #[cfg(not(feature = "time"))]
     end_date: Option<Cow<'a, str>>,
     duration: Option<Duration>,
     planned_duration: Option<Duration>,
@@ -108,28 +148,28 @@ impl<'a> ExtXDateRangeBuilder<'a> {
     }
 
     /// See [`ExtXDateRange::start_date`].
-    #[cfg(feature = "chrono")]
-    pub fn start_date(&mut self, value: DateTime<FixedOffset>) -> &mut Self {
+    #[cfg(feature = "time")]
+    pub fn start_date(&mut self, value: OffsetDateTime) -> &mut Self {
         self.start_date = Some(value);
         self
     }
 
     /// See [`ExtXDateRange::start_date`].
-    #[cfg(not(feature = "chrono"))]
+    #[cfg(not(feature = "time"))]
     pub fn start_date<V: Into<Cow<'a, str>>>(&mut self, value: V) -> &mut Self {
         self.start_date = Some(value.into());
         self
     }
 
     /// See [`ExtXDateRange::end_date`].
-    #[cfg(feature = "chrono")]
-    pub fn end_date(&mut self, value: DateTime<FixedOffset>) -> &mut Self {
+    #[cfg(feature = "time")]
+    pub fn end_date(&mut self, value: OffsetDateTime) -> &mut Self {
         self.end_date = Some(value);
         self
     }
 
     /// See [`ExtXDateRange::end_date`].
-    #[cfg(not(feature = "chrono"))]
+    #[cfg(not(feature = "time"))]
     pub fn end_date<V: Into<Cow<'a, str>>>(&mut self, value: V) -> &mut Self {
         self.end_date = Some(value.into());
         self
@@ -199,13 +239,13 @@ impl<'a> ExtXDateRangeBuilder<'a> {
                 .clone()
                 .ok_or_else(|| Error::missing_field("ExtXDateRange", "id"))?,
             class: self.class.clone(),
-            #[cfg(feature = "chrono")]
+            #[cfg(feature = "time")]
             start_date: self.start_date,
-            #[cfg(not(feature = "chrono"))]
+            #[cfg(not(feature = "time"))]
             start_date: self.start_date.clone(),
-            #[cfg(feature = "chrono")]
+            #[cfg(feature = "time")]
             end_date: self.end_date,
-            #[cfg(not(feature = "chrono"))]
+            #[cfg(not(feature = "time"))]
             end_date: self.end_date.clone(),
             duration: self.duration,
             planned_duration: self.planned_duration,
@@ -263,15 +303,15 @@ impl<'a> ExtXDateRange<'a> {
     /// elsewhere in the same document.  Some implementations omit it in
     /// practise (e.g. for SCTE 'explicit-IN' markers) so it is optional
     /// here.
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     #[must_use]
-    pub fn start_date(&self) -> Option<DateTime<FixedOffset>> {
+    pub fn start_date(&self) -> Option<OffsetDateTime> {
         self.start_date
     }
 
     /// Sets [`ExtXDateRange::start_date`].
-    #[cfg(feature = "chrono")]
-    pub fn set_start_date(&mut self, value: Option<DateTime<FixedOffset>>) -> &mut Self {
+    #[cfg(feature = "time")]
+    pub fn set_start_date(&mut self, value: Option<OffsetDateTime>) -> &mut Self {
         self.start_date = value;
         self
     }
@@ -284,14 +324,14 @@ impl<'a> ExtXDateRange<'a> {
     /// elsewhere in the same document.  Some implementations omit it in
     /// practise (e.g. for SCTE 'explicit-IN' markers) so it is optional
     /// here.
-    #[cfg(not(feature = "chrono"))]
+    #[cfg(not(feature = "time"))]
     #[must_use]
     pub fn start_date(&self) -> Option<&Cow<'a, str>> {
         self.start_date.as_ref()
     }
 
     /// Sets [`ExtXDateRange::start_date`].
-    #[cfg(not(feature = "chrono"))]
+    #[cfg(not(feature = "time"))]
     pub fn set_start_date<V: Into<Cow<'a, str>>>(&mut self, value: Option<V>) -> &mut Self {
         self.start_date = value.map(Into::into);
         self
@@ -303,15 +343,15 @@ impl<'a> ExtXDateRange<'a> {
     /// ## Note
     ///
     /// This field is optional.
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     #[must_use]
-    pub fn end_date(&self) -> Option<DateTime<FixedOffset>> {
+    pub fn end_date(&self) -> Option<OffsetDateTime> {
         self.end_date
     }
 
     /// Sets [`ExtXDateRange::end_date`].
-    #[cfg(feature = "chrono")]
-    pub fn set_end_date(&mut self, value: Option<DateTime<FixedOffset>>) -> &mut Self {
+    #[cfg(feature = "time")]
+    pub fn set_end_date(&mut self, value: Option<OffsetDateTime>) -> &mut Self {
         self.end_date = value;
         self
     }
@@ -322,14 +362,14 @@ impl<'a> ExtXDateRange<'a> {
     /// ## Note
     ///
     /// This field is optional.
-    #[cfg(not(feature = "chrono"))]
+    #[cfg(not(feature = "time"))]
     #[must_use]
     pub fn end_date(&self) -> Option<&Cow<'a, str>> {
         self.end_date.as_ref()
     }
 
     /// Sets [`ExtXDateRange::end_date`].
-    #[cfg(not(feature = "chrono"))]
+    #[cfg(not(feature = "time"))]
     pub fn set_end_date<V: Into<Cow<'a, str>>>(&mut self, value: Option<V>) -> &mut Self {
         self.end_date = value.map(Into::into);
         self
@@ -393,26 +433,21 @@ impl<'a> ExtXDateRange<'a> {
     ///
     /// # Example
     #[cfg_attr(
-        feature = "chrono",
+        feature = "time",
         doc = r#"
 ```
 # use hls_m3u8::tags::ExtXDateRange;
-use chrono::offset::TimeZone;
-use chrono::{DateTime, FixedOffset};
-
-const HOURS_IN_SECS: i32 = 3600; // 1 hour = 3600 seconds
+use time::macros::datetime;
 
 let date_range = ExtXDateRange::new(
     "id",
-    FixedOffset::east(8 * HOURS_IN_SECS)
-        .ymd(2010, 2, 19)
-        .and_hms_milli(14, 54, 23, 31),
+    datetime!(2010-02-19 14:54:23.031 +08:00),
 );
 ```
 "#
     )]
     #[cfg_attr(
-        not(feature = "chrono"),
+        not(feature = "time"),
         doc = r#"
 ```
 # use hls_m3u8::tags::ExtXDateRange;
@@ -421,17 +456,17 @@ let date_range = ExtXDateRange::new("id", "2010-02-19T14:54:23.031+08:00");
     "#
     )]
     #[must_use]
-    pub fn new<T: Into<Cow<'a, str>>, #[cfg(not(feature = "chrono"))] I: Into<Cow<'a, str>>>(
+    pub fn new<T: Into<Cow<'a, str>>, #[cfg(not(feature = "time"))] I: Into<Cow<'a, str>>>(
         id: T,
-        #[cfg(feature = "chrono")] start_date: DateTime<FixedOffset>,
-        #[cfg(not(feature = "chrono"))] start_date: I,
+        #[cfg(feature = "time")] start_date: OffsetDateTime,
+        #[cfg(not(feature = "time"))] start_date: I,
     ) -> Self {
         Self {
             id: id.into(),
             class: None,
-            #[cfg(feature = "chrono")]
+            #[cfg(feature = "time")]
             start_date: Some(start_date),
-            #[cfg(not(feature = "chrono"))]
+            #[cfg(not(feature = "time"))]
             start_date: Some(start_date.into()),
             end_date: None,
             duration: None,
@@ -448,19 +483,19 @@ let date_range = ExtXDateRange::new("id", "2010-02-19T14:54:23.031+08:00");
     ///
     /// # Example
     #[cfg_attr(
-        feature = "chrono",
+        feature = "time",
         doc = r#"
 ```
 # use hls_m3u8::tags::ExtXDateRange;
 use std::time::Duration;
-use chrono::{FixedOffset, TimeZone};
+use time::macros::datetime;
 use hls_m3u8::types::Float;
 
 let date_range = ExtXDateRange::builder()
     .id("test_id")
     .class("test_class")
-    .start_date(FixedOffset::east(0).ymd(2014, 3, 5).and_hms(11, 15, 0))
-    .end_date(FixedOffset::east(0).ymd(2014, 3, 5).and_hms(11, 16, 0))
+    .start_date(datetime!(2014-03-05 11:15:00 +00:00))
+    .end_date(datetime!(2014-03-05 11:16:00 +00:00))
     .duration(Duration::from_secs_f64(60.1))
     .planned_duration(Duration::from_secs_f64(59.993))
     .insert_client_attribute("X-CUSTOM", Float::new(45.3))
@@ -474,7 +509,7 @@ let date_range = ExtXDateRange::builder()
 "#
     )]
     #[cfg_attr(
-        not(feature = "chrono"),
+        not(feature = "time"),
         doc = r#"
 ```
 # use hls_m3u8::tags::ExtXDateRange;
@@ -515,13 +550,13 @@ let date_range = ExtXDateRange::builder()
         ExtXDateRange {
             id: Cow::Owned(self.id.into_owned()),
             class: self.class.map(|v| Cow::Owned(v.into_owned())),
-            #[cfg(not(feature = "chrono"))]
+            #[cfg(not(feature = "time"))]
             start_date: self.start_date.map(|v| Cow::Owned(v.into_owned())),
-            #[cfg(feature = "chrono")]
+            #[cfg(feature = "time")]
             start_date: self.start_date,
-            #[cfg(not(feature = "chrono"))]
+            #[cfg(not(feature = "time"))]
             end_date: self.end_date.map(|v| Cow::Owned(v.into_owned())),
-            #[cfg(feature = "chrono")]
+            #[cfg(feature = "time")]
             end_date: self.end_date,
             scte35_cmd: self.scte35_cmd.map(|v| Cow::Owned(v.into_owned())),
             scte35_out: self.scte35_out.map(|v| Cow::Owned(v.into_owned())),
@@ -570,21 +605,33 @@ impl<'a> TryFrom<&'a str> for ExtXDateRange<'a> {
                 "ID" => id = Some(unquote(value)),
                 "CLASS" => class = Some(unquote(value)),
                 "START-DATE" => {
-                    #[cfg(feature = "chrono")]
+                    #[cfg(feature = "time")]
                     {
-                        start_date = Some(unquote(value).parse().map_err(Error::chrono)?);
+                        start_date = Some(
+                            OffsetDateTime::parse(
+                                &unquote(value),
+                                &time::format_description::well_known::Rfc3339,
+                            )
+                            .map_err(Error::time)?,
+                        );
                     }
-                    #[cfg(not(feature = "chrono"))]
+                    #[cfg(not(feature = "time"))]
                     {
                         start_date = Some(unquote(value));
                     }
                 }
                 "END-DATE" => {
-                    #[cfg(feature = "chrono")]
+                    #[cfg(feature = "time")]
                     {
-                        end_date = Some(unquote(value).parse().map_err(Error::chrono)?);
+                        end_date = Some(
+                            OffsetDateTime::parse(
+                                &unquote(value),
+                                &time::format_description::well_known::Rfc3339,
+                            )
+                            .map_err(Error::time)?,
+                        );
                     }
-                    #[cfg(not(feature = "chrono"))]
+                    #[cfg(not(feature = "time"))]
                     {
                         end_date = Some(unquote(value));
                     }
@@ -640,13 +687,12 @@ impl<'a> TryFrom<&'a str> for ExtXDateRange<'a> {
             return Err(Error::unexpected_attribute("END-DATE"));
         }
 
-        // TODO: verify this without chrono?
         // https://tools.ietf.org/html/rfc8216#section-4.3.2.7
-        #[cfg(feature = "chrono")]
+        #[cfg(feature = "time")]
         {
             if let (Some(start_date), Some(Ok(duration)), Some(end_date)) = (
                 start_date,
-                duration.map(chrono::Duration::from_std),
+                duration.map(time::Duration::try_from),
                 &end_date,
             ) && start_date + duration != *end_date
             {
@@ -682,32 +728,24 @@ impl fmt::Display for ExtXDateRange<'_> {
         }
 
         if let Some(value) = &self.start_date {
-            #[cfg(feature = "chrono")]
+            #[cfg(feature = "time")]
             {
-                write!(
-                    f,
-                    ",START-DATE={}",
-                    quote(value.to_rfc3339_opts(SecondsFormat::AutoSi, true))
-                )?;
+                write!(f, ",START-DATE={}", quote(format_rfc3339_auto(*value)))?;
             }
 
-            #[cfg(not(feature = "chrono"))]
+            #[cfg(not(feature = "time"))]
             {
                 write!(f, ",START-DATE={}", quote(value))?;
             }
         }
 
         if let Some(value) = &self.end_date {
-            #[cfg(feature = "chrono")]
+            #[cfg(feature = "time")]
             {
-                write!(
-                    f,
-                    ",END-DATE={}",
-                    quote(value.to_rfc3339_opts(SecondsFormat::AutoSi, true))
-                )?;
+                write!(f, ",END-DATE={}", quote(format_rfc3339_auto(*value)))?;
             }
 
-            #[cfg(not(feature = "chrono"))]
+            #[cfg(not(feature = "time"))]
             {
                 write!(f, ",END-DATE={}", quote(value))?;
             }
@@ -749,11 +787,8 @@ impl fmt::Display for ExtXDateRange<'_> {
 mod test {
     use super::*;
     use crate::types::Float;
-    #[cfg(feature = "chrono")]
-    use chrono::offset::TimeZone;
-
-    #[cfg(feature = "chrono")]
-    const HOURS_IN_SECS: i32 = 3600; // 1 hour = 3600 seconds
+    #[cfg(feature = "time")]
+    use time::macros::datetime;
 
     macro_rules! generate_tests {
         ( $( { $left:expr, $right:expr } ),* $(,)* ) => {
@@ -791,11 +826,11 @@ mod test {
             ExtXDateRange::builder()
                 .id("splice-6FFFFFF0")
                 .start_date({
-                    #[cfg(feature = "chrono")]
+                    #[cfg(feature = "time")]
                     {
-                        FixedOffset::east(0).ymd(2014, 3, 5).and_hms(11, 15, 0)
+                        datetime!(2014-03-05 11:15:00 +00:00)
                     }
-                    #[cfg(not(feature = "chrono"))]
+                    #[cfg(not(feature = "time"))]
                     {
                         "2014-03-05T11:15:00Z"
                     }
@@ -824,21 +859,21 @@ mod test {
                 .id("test_id")
                 .class("test_class")
                 .start_date({
-                    #[cfg(feature = "chrono")]
+                    #[cfg(feature = "time")]
                     {
-                        FixedOffset::east(0).ymd(2014, 3, 5).and_hms(11, 15, 0)
+                        datetime!(2014-03-05 11:15:00 +00:00)
                     }
-                    #[cfg(not(feature = "chrono"))]
+                    #[cfg(not(feature = "time"))]
                     {
                         "2014-03-05T11:15:00Z"
                     }
                 })
                 .end_date({
-                    #[cfg(feature = "chrono")]
+                    #[cfg(feature = "time")]
                     {
-                        FixedOffset::east(0).ymd(2014, 3, 5).and_hms_milli(11, 16, 0, 100)
+                        datetime!(2014-03-05 11:16:00.100 +00:00)
                     }
-                    #[cfg(not(feature = "chrono"))]
+                    #[cfg(not(feature = "time"))]
                     {
                         "2014-03-05T11:16:00.100Z"
                     }
@@ -871,13 +906,11 @@ mod test {
     fn test_required_version() {
         assert_eq!(
             ExtXDateRange::new("id", {
-                #[cfg(feature = "chrono")]
+                #[cfg(feature = "time")]
                 {
-                    FixedOffset::east(8 * HOURS_IN_SECS)
-                        .ymd(2010, 2, 19)
-                        .and_hms_milli(14, 54, 23, 31)
+                    datetime!(2010-02-19 14:54:23.031 +08:00)
                 }
-                #[cfg(not(feature = "chrono"))]
+                #[cfg(not(feature = "time"))]
                 {
                     "2010-02-19T14:54:23.031+08:00"
                 }

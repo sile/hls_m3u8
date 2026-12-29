@@ -1,5 +1,6 @@
 use std::convert::TryFrom;
 use std::fmt;
+use std::str::FromStr;
 
 use crate::types::ProtocolVersion;
 use crate::utils::tag;
@@ -30,14 +31,22 @@ impl fmt::Display for ExtXDiscontinuitySequence {
     }
 }
 
-impl TryFrom<&str> for ExtXDiscontinuitySequence {
-    type Error = Error;
+impl FromStr for ExtXDiscontinuitySequence {
+    type Err = Error;
 
-    fn try_from(input: &str) -> Result<Self, Self::Error> {
+    fn from_str(input: &str) -> Result<Self, Self::Err> {
         let input = tag(input, Self::PREFIX)?;
         let seq_num = input.parse().map_err(|e| Error::parse_int(input, e))?;
 
         Ok(Self(seq_num))
+    }
+}
+
+impl TryFrom<&str> for ExtXDiscontinuitySequence {
+    type Error = Error;
+
+    fn try_from(input: &str) -> Result<Self, Self::Error> {
+        Self::from_str(input)
     }
 }
 

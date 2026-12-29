@@ -283,7 +283,7 @@ impl fmt::Display for DecryptionKey<'_> {
         write!(f, "METHOD={},URI={}", self.method, quote(&self.uri))?;
 
         if let InitializationVector::Aes128(_) = &self.iv {
-            write!(f, ",IV={}", &self.iv)?;
+            write!(f, ",IV={}", self.iv)?;
         }
 
         if let Some(value) = &self.format {

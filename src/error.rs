@@ -34,9 +34,9 @@ enum ErrorKind {
     UnexpectedTag {
         tag: String,
     },
-    #[cfg(feature = "chrono")]
-    Chrono {
-        source: chrono::ParseError,
+    #[cfg(feature = "time")]
+    Time {
+        source: time::error::Parse,
     },
     InvalidHex(String),
 }
@@ -63,8 +63,8 @@ impl fmt::Display for ErrorKind {
                 write!(f, "unexpected attribute: {attribute:?}")
             }
             Self::UnexpectedTag { tag } => write!(f, "unexpected tag: {tag:?}"),
-            #[cfg(feature = "chrono")]
-            Self::Chrono { source } => write!(f, "{source}"),
+            #[cfg(feature = "time")]
+            Self::Time { source } => write!(f, "{source}"),
             Self::InvalidHex(reason) => write!(f, "invalid hex: {reason}"),
         }
     }
@@ -75,8 +75,8 @@ impl std::error::Error for ErrorKind {
         match self {
             Self::ParseIntError { source, .. } => Some(source),
             Self::ParseFloatError { source, .. } => Some(source),
-            #[cfg(feature = "chrono")]
-            Self::Chrono { source } => Some(source),
+            #[cfg(feature = "time")]
+            Self::Time { source } => Some(source),
             _ => None,
         }
     }
@@ -191,9 +191,9 @@ impl Error {
     }
 
     // third party crates:
-    #[cfg(feature = "chrono")]
-    pub(crate) fn chrono(source: chrono::format::ParseError) -> Self {
-        Self::new(ErrorKind::Chrono { source })
+    #[cfg(feature = "time")]
+    pub(crate) fn time(source: time::error::Parse) -> Self {
+        Self::new(ErrorKind::Time { source })
     }
 
     pub(crate) fn invalid_hex<T: fmt::Display>(reason: T) -> Self {

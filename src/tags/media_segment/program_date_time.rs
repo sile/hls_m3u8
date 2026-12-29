@@ -1,11 +1,37 @@
-#[cfg(not(feature = "chrono"))]
+#[cfg(not(feature = "time"))]
 use std::borrow::Cow;
 use std::convert::TryFrom;
 use std::fmt;
 use std::marker::PhantomData;
 
-#[cfg(feature = "chrono")]
-use chrono::{DateTime, FixedOffset, SecondsFormat};
+#[cfg(feature = "time")]
+use time::OffsetDateTime;
+
+/// RFC 3339 with exactly millisecond precision and an explicit `Z` for UTC.
+#[cfg(feature = "time")]
+const RFC3339_MILLIS_Z: &[time::format_description::BorrowedFormatItem<'static>] = time::macros::format_description!(
+    "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3]Z"
+);
+
+/// RFC 3339 with exactly millisecond precision and an explicit UTC offset.
+#[cfg(feature = "time")]
+const RFC3339_MILLIS_OFFSET: &[time::format_description::BorrowedFormatItem<'static>] = time::macros::format_description!(
+    "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3][offset_hour sign:mandatory]:[offset_minute]"
+);
+
+/// Formats an [`OffsetDateTime`] as RFC 3339 with exactly millisecond
+/// precision, preserving the original UTC offset and using `Z` for UTC.
+#[cfg(feature = "time")]
+fn format_rfc3339_millis(date_time: OffsetDateTime) -> String {
+    let format = if date_time.offset() == time::UtcOffset::UTC {
+        RFC3339_MILLIS_Z
+    } else {
+        RFC3339_MILLIS_OFFSET
+    };
+    date_time
+        .format(format)
+        .expect("the format description is valid and can not fail")
+}
 
 use crate::types::ProtocolVersion;
 use crate::utils::tag;
@@ -16,38 +42,38 @@ use crate::{Error, RequiredVersion};
 ///
 /// ## Features
 ///
-/// By enabling the `chrono` feature the `date_time`-field will change from
-/// `String` to `DateTime<FixedOffset>` and the traits
-/// - `Deref<Target=DateTime<FixedOffset>>`,
-/// - `DerefMut<Target=DateTime<FixedOffset>>`
+/// By enabling the `time` feature the `date_time`-field will change from
+/// `String` to `OffsetDateTime` and the traits
+/// - `Deref<Target=OffsetDateTime>`,
+/// - `DerefMut<Target=OffsetDateTime>`
 /// - and `Copy`
 ///
 /// will be derived.
 ///
 /// [`MediaSegment`]: crate::MediaSegment
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "chrono", derive(Copy))]
+#[cfg_attr(feature = "time", derive(Copy))]
 #[non_exhaustive]
 pub struct ExtXProgramDateTime<'a> {
     /// The date-time of the first sample of the associated media segment.
-    #[cfg(feature = "chrono")]
-    pub date_time: DateTime<FixedOffset>,
+    #[cfg(feature = "time")]
+    pub date_time: OffsetDateTime,
     /// The date-time of the first sample of the associated media segment.
-    #[cfg(not(feature = "chrono"))]
+    #[cfg(not(feature = "time"))]
     pub date_time: Cow<'a, str>,
     _p: PhantomData<&'a str>,
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 impl core::ops::Deref for ExtXProgramDateTime<'_> {
-    type Target = DateTime<FixedOffset>;
+    type Target = OffsetDateTime;
 
     fn deref(&self) -> &Self::Target {
         &self.date_time
     }
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 impl core::ops::DerefMut for ExtXProgramDateTime<'_> {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.date_time
@@ -63,19 +89,15 @@ impl<'a> ExtXProgramDateTime<'a> {
     ///
     /// ```
     /// # use hls_m3u8::tags::ExtXProgramDateTime;
-    /// use chrono::{FixedOffset, TimeZone};
-    ///
-    /// const HOURS_IN_SECS: i32 = 3600; // 1 hour = 3600 seconds
+    /// use time::macros::datetime;
     ///
     /// let program_date_time = ExtXProgramDateTime::new(
-    ///     FixedOffset::east(8 * HOURS_IN_SECS)
-    ///         .ymd(2010, 2, 19)
-    ///         .and_hms_milli(14, 54, 23, 31),
+    ///     datetime!(2010-02-19 14:54:23.031 +08:00),
     /// );
     /// ```
     #[must_use]
-    #[cfg(feature = "chrono")]
-    pub const fn new(date_time: DateTime<FixedOffset>) -> Self {
+    #[cfg(feature = "time")]
+    pub const fn new(date_time: OffsetDateTime) -> Self {
         Self {
             date_time,
             _p: PhantomData,
@@ -90,7 +112,7 @@ impl<'a> ExtXProgramDateTime<'a> {
     /// # use hls_m3u8::tags::ExtXProgramDateTime;
     /// let program_date_time = ExtXProgramDateTime::new("2010-02-19T14:54:23.031+08:00");
     /// ```
-    #[cfg(not(feature = "chrono"))]
+    #[cfg(not(feature = "time"))]
     pub fn new<T: Into<Cow<'a, str>>>(date_time: T) -> Self {
         Self {
             date_time: date_time.into(),
@@ -107,9 +129,9 @@ impl<'a> ExtXProgramDateTime<'a> {
     #[must_use]
     pub fn into_owned(self) -> ExtXProgramDateTime<'static> {
         ExtXProgramDateTime {
-            #[cfg(not(feature = "chrono"))]
+            #[cfg(not(feature = "time"))]
             date_time: Cow::Owned(self.date_time.into_owned()),
-            #[cfg(feature = "chrono")]
+            #[cfg(feature = "time")]
             date_time: self.date_time,
             _p: PhantomData,
         }
@@ -126,13 +148,13 @@ impl RequiredVersion for ExtXProgramDateTime<'_> {
 impl fmt::Display for ExtXProgramDateTime<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let date_time = {
-            #[cfg(feature = "chrono")]
+            #[cfg(feature = "time")]
             {
-                self.date_time.to_rfc3339_opts(SecondsFormat::Millis, true)
+                format_rfc3339_millis(self.date_time)
             }
-            #[cfg(not(feature = "chrono"))]
+            #[cfg(not(feature = "time"))]
             {
-                &self.date_time
+                self.date_time.as_ref().to_owned()
             }
         };
         write!(f, "{}{}", Self::PREFIX, date_time)
@@ -146,11 +168,12 @@ impl<'a> TryFrom<&'a str> for ExtXProgramDateTime<'a> {
         let input = tag(input, Self::PREFIX)?;
 
         Ok(Self::new({
-            #[cfg(feature = "chrono")]
+            #[cfg(feature = "time")]
             {
-                DateTime::parse_from_rfc3339(input).map_err(Error::chrono)?
+                OffsetDateTime::parse(input, &time::format_description::well_known::Rfc3339)
+                    .map_err(Error::time)?
             }
-            #[cfg(not(feature = "chrono"))]
+            #[cfg(not(feature = "time"))]
             {
                 input
             }
@@ -161,25 +184,25 @@ impl<'a> TryFrom<&'a str> for ExtXProgramDateTime<'a> {
 #[cfg(test)]
 mod test {
     use super::*;
-    #[cfg(feature = "chrono")]
-    use chrono::{Datelike, TimeZone};
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     use core::ops::DerefMut;
+    #[cfg(feature = "time")]
+    use time::Month;
 
-    #[cfg(feature = "chrono")]
-    const HOURS_IN_SECS: i32 = 3600; // 1 hour = 3600 seconds
+    #[cfg(feature = "time")]
+    fn example_date_time() -> OffsetDateTime {
+        time::macros::datetime!(2010-02-19 14:54:23.031 +08:00)
+    }
 
     #[test]
     fn test_display() {
         assert_eq!(
             ExtXProgramDateTime::new({
-                #[cfg(feature = "chrono")]
+                #[cfg(feature = "time")]
                 {
-                    FixedOffset::east(8 * HOURS_IN_SECS)
-                        .ymd(2010, 2, 19)
-                        .and_hms_milli(14, 54, 23, 31)
+                    example_date_time()
                 }
-                #[cfg(not(feature = "chrono"))]
+                #[cfg(not(feature = "time"))]
                 {
                     "2010-02-19T14:54:23.031+08:00"
                 }
@@ -193,13 +216,11 @@ mod test {
     fn test_parser() {
         assert_eq!(
             ExtXProgramDateTime::new({
-                #[cfg(feature = "chrono")]
+                #[cfg(feature = "time")]
                 {
-                    FixedOffset::east(8 * HOURS_IN_SECS)
-                        .ymd(2010, 2, 19)
-                        .and_hms_milli(14, 54, 23, 31)
+                    example_date_time()
                 }
-                #[cfg(not(feature = "chrono"))]
+                #[cfg(not(feature = "time"))]
                 {
                     "2010-02-19T14:54:23.031+08:00"
                 }
@@ -213,13 +234,11 @@ mod test {
     fn test_required_version() {
         assert_eq!(
             ExtXProgramDateTime::new({
-                #[cfg(feature = "chrono")]
+                #[cfg(feature = "time")]
                 {
-                    FixedOffset::east(8 * HOURS_IN_SECS)
-                        .ymd(2010, 2, 19)
-                        .and_hms_milli(14, 54, 23, 31)
+                    example_date_time()
                 }
-                #[cfg(not(feature = "chrono"))]
+                #[cfg(not(feature = "time"))]
                 {
                     "2010-02-19T14:54:23.031+08:00"
                 }
@@ -230,32 +249,21 @@ mod test {
     }
 
     #[test]
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     fn test_deref() {
+        assert_eq!(ExtXProgramDateTime::new(example_date_time()).year(), 2010);
         assert_eq!(
-            ExtXProgramDateTime::new(
-                FixedOffset::east(8 * HOURS_IN_SECS)
-                    .ymd(2010, 2, 19)
-                    .and_hms_milli(14, 54, 23, 31),
-            )
-            .year(),
-            2010
+            ExtXProgramDateTime::new(example_date_time()).month(),
+            Month::February
         );
     }
 
     #[test]
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     fn test_deref_mut() {
         assert_eq!(
-            ExtXProgramDateTime::new(
-                FixedOffset::east(8 * HOURS_IN_SECS)
-                    .ymd(2010, 2, 19)
-                    .and_hms_milli(14, 54, 23, 31),
-            )
-            .deref_mut(),
-            &mut FixedOffset::east(8 * HOURS_IN_SECS)
-                .ymd(2010, 2, 19)
-                .and_hms_milli(14, 54, 23, 31),
+            ExtXProgramDateTime::new(example_date_time()).deref_mut(),
+            &mut example_date_time(),
         );
     }
 }

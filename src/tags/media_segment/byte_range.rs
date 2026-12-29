@@ -1,5 +1,6 @@
 use std::convert::TryFrom;
 use std::fmt;
+use std::str::FromStr;
 
 use core::ops::{Add, AddAssign, Deref, DerefMut, Sub, SubAssign};
 
@@ -175,7 +176,6 @@ impl RequiredVersion for ExtXByteRange {
     }
 }
 
-#[expect(clippy::from_over_into)] // Some magic `From` blanket impl is going on that means this can't be done.
 impl Into<ByteRange> for ExtXByteRange {
     fn into(self) -> ByteRange {
         self.0
@@ -234,13 +234,21 @@ impl fmt::Display for ExtXByteRange {
     }
 }
 
+impl FromStr for ExtXByteRange {
+    type Err = Error;
+
+    fn from_str(input: &str) -> Result<Self, Self::Err> {
+        let input = tag(input, Self::PREFIX)?;
+
+        Ok(Self(ByteRange::try_from(input)?))
+    }
+}
+
 impl TryFrom<&str> for ExtXByteRange {
     type Error = Error;
 
     fn try_from(input: &str) -> Result<Self, Self::Error> {
-        let input = tag(input, Self::PREFIX)?;
-
-        Ok(Self(ByteRange::try_from(input)?))
+        Self::from_str(input)
     }
 }
 

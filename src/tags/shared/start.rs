@@ -1,5 +1,6 @@
 use std::convert::TryFrom;
 use std::fmt;
+use std::str::FromStr;
 
 use crate::attribute::AttributePairs;
 use crate::types::{Float, ProtocolVersion};
@@ -131,10 +132,10 @@ impl fmt::Display for ExtXStart {
     }
 }
 
-impl TryFrom<&str> for ExtXStart {
-    type Error = Error;
+impl FromStr for ExtXStart {
+    type Err = Error;
 
-    fn try_from(input: &str) -> Result<Self, Self::Error> {
+    fn from_str(input: &str) -> Result<Self, Self::Err> {
         let input = tag(input, Self::PREFIX)?;
 
         let mut time_offset = None;
@@ -158,6 +159,14 @@ impl TryFrom<&str> for ExtXStart {
             time_offset,
             is_precise,
         })
+    }
+}
+
+impl TryFrom<&str> for ExtXStart {
+    type Error = Error;
+
+    fn try_from(input: &str) -> Result<Self, Self::Error> {
+        Self::from_str(input)
     }
 }
 

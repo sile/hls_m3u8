@@ -1,5 +1,6 @@
 use std::convert::TryFrom;
 use std::fmt;
+use std::str::FromStr;
 
 use crate::types::ProtocolVersion;
 use crate::utils::tag;
@@ -71,12 +72,20 @@ impl From<ProtocolVersion> for ExtXVersion {
     }
 }
 
+impl FromStr for ExtXVersion {
+    type Err = Error;
+
+    fn from_str(input: &str) -> Result<Self, Self::Err> {
+        let version = tag(input, Self::PREFIX)?.parse()?;
+        Ok(Self::new(version))
+    }
+}
+
 impl TryFrom<&str> for ExtXVersion {
     type Error = Error;
 
     fn try_from(input: &str) -> Result<Self, Self::Error> {
-        let version = tag(input, Self::PREFIX)?.parse()?;
-        Ok(Self::new(version))
+        Self::from_str(input)
     }
 }
 

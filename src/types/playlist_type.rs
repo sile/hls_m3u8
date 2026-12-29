@@ -1,5 +1,6 @@
 use std::convert::TryFrom;
 use std::fmt;
+use std::str::FromStr;
 
 use crate::types::ProtocolVersion;
 use crate::utils::tag;
@@ -45,16 +46,24 @@ impl fmt::Display for PlaylistType {
     }
 }
 
-impl TryFrom<&str> for PlaylistType {
-    type Error = Error;
+impl FromStr for PlaylistType {
+    type Err = Error;
 
-    fn try_from(input: &str) -> Result<Self, Self::Error> {
+    fn from_str(input: &str) -> Result<Self, Self::Err> {
         let input = tag(input, Self::PREFIX)?;
         match input {
             "EVENT" => Ok(Self::Event),
             "VOD" => Ok(Self::Vod),
             _ => Err(Error::custom(format!("unknown playlist type: {:?}", input))),
         }
+    }
+}
+
+impl TryFrom<&str> for PlaylistType {
+    type Error = Error;
+
+    fn try_from(input: &str) -> Result<Self, Self::Error> {
+        Self::from_str(input)
     }
 }
 

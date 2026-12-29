@@ -4,6 +4,7 @@ use core::ops::{
     Add, AddAssign, Bound, Range, RangeBounds, RangeInclusive, RangeTo, RangeToInclusive, Sub,
     SubAssign,
 };
+use core::str::FromStr;
 use std::borrow::Cow;
 
 use crate::Error;
@@ -468,10 +469,10 @@ impl fmt::Display for ByteRange {
     }
 }
 
-impl TryFrom<&str> for ByteRange {
-    type Error = Error;
+impl FromStr for ByteRange {
+    type Err = Error;
 
-    fn try_from(input: &str) -> Result<Self, Self::Error> {
+    fn from_str(input: &str) -> Result<Self, Self::Err> {
         let mut input = input.splitn(2, '@');
 
         let length = input.next().unwrap();
@@ -488,6 +489,14 @@ impl TryFrom<&str> for ByteRange {
             start,
             end: start.unwrap_or(0) + length,
         })
+    }
+}
+
+impl TryFrom<&str> for ByteRange {
+    type Error = Error;
+
+    fn try_from(input: &str) -> Result<Self, Self::Error> {
+        Self::from_str(input)
     }
 }
 
@@ -583,7 +592,6 @@ mod tests {
     }
 
     #[test]
-    #[expect(clippy::identity_op)]
     fn test_add() {
         // normal addition
         assert_eq!(ByteRange::from(5..10) + 5, ByteRange::from(10..15));
@@ -601,7 +609,6 @@ mod tests {
     }
 
     #[test]
-    #[expect(clippy::identity_op)]
     fn test_sub() {
         // normal subtraction
         assert_eq!(ByteRange::from(5..10) - 4, ByteRange::from(1..6));

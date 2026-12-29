@@ -1,5 +1,6 @@
 use std::convert::TryFrom;
 use std::fmt;
+use std::str::FromStr;
 
 use crate::types::ProtocolVersion;
 use crate::utils::tag;
@@ -32,12 +33,20 @@ impl fmt::Display for ExtM3u {
     }
 }
 
+impl FromStr for ExtM3u {
+    type Err = Error;
+
+    fn from_str(input: &str) -> Result<Self, Self::Err> {
+        tag(input, Self::PREFIX)?;
+        Ok(Self)
+    }
+}
+
 impl TryFrom<&str> for ExtM3u {
     type Error = Error;
 
     fn try_from(input: &str) -> Result<Self, Self::Error> {
-        tag(input, Self::PREFIX)?;
-        Ok(Self)
+        Self::from_str(input)
     }
 }
 
