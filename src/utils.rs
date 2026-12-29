@@ -45,6 +45,27 @@ macro_rules! required_version {
     }
 }
 
+/// Parses an f64 into a [`Duration`], returning an error instead of panicking
+/// when the value is negative, non-finite or overflows.
+///
+/// [`Duration`]: std::time::Duration
+pub(crate) fn parse_duration(input: &str) -> crate::Result<std::time::Duration> {
+    let seconds: f64 = input.parse().map_err(|e| Error::parse_float(input, e))?;
+
+    if !seconds.is_finite() || seconds < 0.0 {
+        return Err(Error::invalid_duration(input));
+    }
+
+    // `Duration::try_from_secs_f64` is not stable yet, so reject values that
+    // can not be represented by `Duration` before conversion.
+    let max_secs = std::time::Duration::MAX.as_secs_f64();
+    if seconds > max_secs {
+        return Err(Error::invalid_duration(input));
+    }
+
+    Ok(std::time::Duration::from_secs_f64(seconds))
+}
+
 pub(crate) fn parse_yes_or_no<T: AsRef<str>>(s: T) -> crate::Result<bool> {
     match s.as_ref() {
         "YES" => Ok(true),

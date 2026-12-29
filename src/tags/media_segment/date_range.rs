@@ -49,7 +49,7 @@ fn format_rfc3339_auto(date_time: OffsetDateTime) -> String {
 
 use crate::attribute::AttributePairs;
 use crate::types::{ProtocolVersion, Value};
-use crate::utils::{quote, tag, unquote};
+use crate::utils::{parse_duration, quote, tag, unquote};
 use crate::{Error, RequiredVersion};
 
 /// The [`ExtXDateRange`] tag associates a date range (i.e., a range of time
@@ -636,16 +636,8 @@ impl<'a> TryFrom<&'a str> for ExtXDateRange<'a> {
                         end_date = Some(unquote(value));
                     }
                 }
-                "DURATION" => {
-                    duration = Some(Duration::from_secs_f64(
-                        value.parse().map_err(|e| Error::parse_float(value, e))?,
-                    ));
-                }
-                "PLANNED-DURATION" => {
-                    planned_duration = Some(Duration::from_secs_f64(
-                        value.parse().map_err(|e| Error::parse_float(value, e))?,
-                    ));
-                }
+                "DURATION" => duration = Some(parse_duration(value)?),
+                "PLANNED-DURATION" => planned_duration = Some(parse_duration(value)?),
                 "SCTE35-CMD" => scte35_cmd = Some(unquote(value)),
                 "SCTE35-OUT" => scte35_out = Some(unquote(value)),
                 "SCTE35-IN" => scte35_in = Some(unquote(value)),

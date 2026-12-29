@@ -22,6 +22,9 @@ enum ErrorKind {
         tag: String,
         input: String,
     },
+    InvalidDuration {
+        input: String,
+    },
     Custom(String),
     UnmatchedGroup(String),
     UnknownProtocolVersion(String),
@@ -52,6 +55,9 @@ impl fmt::Display for ErrorKind {
             Self::ParseFloatError { input, source } => write!(f, "{source}: {input:?}"),
             Self::MissingTag { tag, input } => {
                 write!(f, "expected `{tag}` at the start of {input:?}")
+            }
+            Self::InvalidDuration { input } => {
+                write!(f, "invalid duration: {input:?}")
             }
             Self::Custom(message) => write!(f, "{message}"),
             Self::UnmatchedGroup(group) => write!(f, "unmatched group: {group:?}"),
@@ -113,6 +119,12 @@ impl Error {
 
     pub(crate) fn custom<T: fmt::Display>(value: T) -> Self {
         Self::new(ErrorKind::Custom(value.to_string()))
+    }
+
+    pub(crate) fn invalid_duration<T: fmt::Display>(input: T) -> Self {
+        Self::new(ErrorKind::InvalidDuration {
+            input: input.to_string(),
+        })
     }
 
     pub(crate) fn missing_value<T: ToString>(value: T) -> Self {
