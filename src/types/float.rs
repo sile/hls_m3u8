@@ -220,8 +220,7 @@ mod tests {
     use super::*;
     use core::hash::{Hash, Hasher};
 
-    #[expect(clippy::unreadable_literal)]
-    const PI: f32 = 3.14159265359;
+    const PI: f32 = core::f32::consts::PI;
 
     #[test]
     fn test_ord() {

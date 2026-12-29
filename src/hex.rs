@@ -21,7 +21,7 @@ pub(crate) fn decode(input: &str) -> Result<Vec<u8>, Error> {
     }
 
     let mut out = Vec::with_capacity(bytes.len() / 2);
-    for (i, chunk) in bytes.chunks_exact(2).enumerate() {
+    for (i, chunk) in bytes.as_chunks::<2>().0.iter().enumerate() {
         let hi = from_nibble(chunk[0]).ok_or_else(|| invalid_char(chunk[0], i * 2))?;
         let lo = from_nibble(chunk[1]).ok_or_else(|| invalid_char(chunk[1], i * 2 + 1))?;
         out.push((hi << 4) | lo);

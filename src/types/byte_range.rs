@@ -583,7 +583,6 @@ mod tests {
     }
 
     #[test]
-    #[expect(clippy::identity_op)]
     fn test_add() {
         // normal addition
         assert_eq!(ByteRange::from(5..10) + 5, ByteRange::from(10..15));
@@ -601,7 +600,6 @@ mod tests {
     }
 
     #[test]
-    #[expect(clippy::identity_op)]
     fn test_sub() {
         // normal subtraction
         assert_eq!(ByteRange::from(5..10) - 4, ByteRange::from(1..6));
