@@ -1,5 +1,6 @@
 use std::convert::TryFrom;
 use std::fmt;
+use std::str::FromStr;
 
 use crate::types::ProtocolVersion;
 use crate::{Error, RequiredVersion};
@@ -26,10 +27,10 @@ impl fmt::Display for ExtXDiscontinuity {
     }
 }
 
-impl TryFrom<&str> for ExtXDiscontinuity {
-    type Error = Error;
+impl FromStr for ExtXDiscontinuity {
+    type Err = Error;
 
-    fn try_from(input: &str) -> Result<Self, Self::Error> {
+    fn from_str(input: &str) -> Result<Self, Self::Err> {
         // the parser assumes that only a single line is passed as input,
         // which should be "#EXT-X-DISCONTINUITY"
         if input == Self::PREFIX {
@@ -37,6 +38,14 @@ impl TryFrom<&str> for ExtXDiscontinuity {
         } else {
             Err(Error::unexpected_data(input))
         }
+    }
+}
+
+impl TryFrom<&str> for ExtXDiscontinuity {
+    type Error = Error;
+
+    fn try_from(input: &str) -> Result<Self, Self::Error> {
+        Self::from_str(input)
     }
 }
 

@@ -1,5 +1,6 @@
 use std::convert::TryFrom;
 use std::fmt;
+use std::str::FromStr;
 use std::time::Duration;
 
 use crate::types::ProtocolVersion;
@@ -27,15 +28,23 @@ impl fmt::Display for ExtXTargetDuration {
     }
 }
 
-impl TryFrom<&str> for ExtXTargetDuration {
-    type Error = Error;
+impl FromStr for ExtXTargetDuration {
+    type Err = Error;
 
-    fn try_from(input: &str) -> Result<Self, Self::Error> {
+    fn from_str(input: &str) -> Result<Self, Self::Err> {
         let input = tag(input, Self::PREFIX)?
             .parse()
             .map_err(|e| Error::parse_int(input, e))?;
 
         Ok(Self(Duration::from_secs(input)))
+    }
+}
+
+impl TryFrom<&str> for ExtXTargetDuration {
+    type Error = Error;
+
+    fn try_from(input: &str) -> Result<Self, Self::Error> {
+        Self::from_str(input)
     }
 }
 
