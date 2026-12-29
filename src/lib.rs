@@ -34,15 +34,15 @@
 //!
 //! The following crate feature flags are available:
 //!
-//! - `chrono` (optional)
+//! - `time` (optional)
 //!   - Enables parsing dates and verifying them.
 //!   - The following things will change:
 //!     - [`ExtXProgramDateTime::date_time`] will change from [`String`] to
-//!       `DateTime<FixedOffset>`
+//!       `OffsetDateTime`
 //!     - [`ExtXDateRange::start_date`] will change from [`String`] to
-//!       `DateTime<FixedOffset>`
+//!       `OffsetDateTime`
 //!     - [`ExtXDateRange::end_date`] will change from [`String`] to
-//!       `DateTime<FixedOffset>`
+//!       `OffsetDateTime`
 //!
 //! [`ExtXProgramDateTime::date_time`]:
 //! crate::tags::ExtXProgramDateTime::date_time

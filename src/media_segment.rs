@@ -282,9 +282,9 @@ impl<'a> MediaSegmentBuilder<'a> {
             byte_range: self.byte_range,
             date_range: self.date_range.clone(),
             has_discontinuity: self.has_discontinuity.unwrap_or(false),
-            #[cfg(feature = "chrono")]
+            #[cfg(feature = "time")]
             program_date_time: self.program_date_time,
-            #[cfg(not(feature = "chrono"))]
+            #[cfg(not(feature = "time"))]
             program_date_time: self.program_date_time.clone(),
             duration: self
                 .duration

@@ -9,16 +9,16 @@
 //! Uses `std::time::Instant` rather than `criterion` so the crate keeps a
 //! lean dev-dep tree.
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 fn main() {
-    eprintln!("the benchmark example is not compatible with the `chrono` feature");
+    eprintln!("the benchmark example is not compatible with the `time` feature");
     std::process::exit(2);
 }
 
-#[cfg(not(feature = "chrono"))]
+#[cfg(not(feature = "time"))]
 use bench::main;
 
-#[cfg(not(feature = "chrono"))]
+#[cfg(not(feature = "time"))]
 mod bench {
     use std::str::FromStr;
     use std::time::{Duration, Instant};
