@@ -4,7 +4,7 @@ use std::fmt;
 use std::time::Duration;
 
 use crate::types::ProtocolVersion;
-use crate::utils::tag;
+use crate::utils::{parse_duration, tag};
 use crate::{Error, RequiredVersion};
 
 /// Specifies the duration of a [`Media Segment`].
@@ -179,11 +179,7 @@ impl<'a> TryFrom<&'a str> for ExtInf<'a> {
         let mut input = tag(input, Self::PREFIX)?.splitn(2, ',');
 
         let duration = input.next().unwrap();
-        let duration = Duration::from_secs_f64(
-            duration
-                .parse()
-                .map_err(|e| Error::parse_float(duration, e))?,
-        );
+        let duration = parse_duration(duration)?;
 
         let title = input
             .next()
